@@ -38,8 +38,8 @@
 
     <!-- Filter & Search Bar -->
     <div style="display: flex; gap: 0.75rem; margin-bottom: 1.25rem; flex-wrap: wrap;">
-        <input type="text" class="form-control" id="tableSearchInput" placeholder="Search by description or notes..." style="flex: 2; min-width: 200px;">
-        <select class="form-control" id="tableCategoryFilter" style="flex: 1; min-width: 150px;">
+        <input type="text" class="form-control" id="tableSearchInput" placeholder="Search by description or notes..." aria-label="Search incomes" style="flex: 2; min-width: 200px;">
+        <select class="form-control" id="tableCategoryFilter" aria-label="Filter incomes by category" style="flex: 1; min-width: 150px;">
             <option value="all">All Categories</option>
             {% for cat in categories %}
             <option value="{{ cat }}">{{ cat }}</option>

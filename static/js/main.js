@@ -10,6 +10,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initCharts();
   setDefaultDates();
   initSwipeActions();
+  initFormSubmissions();
 });
 
 /* ───────────────────────────────────────────────────────────────
@@ -410,6 +411,26 @@ function initSwipeActions() {
       }
       startX = 0;
       diffX = 0;
+    });
+  });
+}
+
+/* ───────────────────────────────────────────────────────────────
+ * 8. FORM SUBMISSION LOADING STATE & DOUBLE-CLICK PREVENTION
+ * ─────────────────────────────────────────────────────────────── */
+function initFormSubmissions() {
+  document.querySelectorAll('form').forEach(form => {
+    form.addEventListener('submit', () => {
+      const submitBtn = form.querySelector('button[type="submit"]');
+      if (submitBtn && !submitBtn.disabled) {
+        setTimeout(() => {
+          submitBtn.disabled = true;
+          const origText = submitBtn.textContent.trim();
+          if (!origText.includes('...')) {
+            submitBtn.textContent = origText + '...';
+          }
+        }, 50);
+      }
     });
   });
 }

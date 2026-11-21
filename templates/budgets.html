@@ -50,7 +50,7 @@
                 </div>
                 <form action="{{ url_for('delete_budget', id=b.id) }}" method="POST" style="margin: 0;">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
-                    <button type="submit" class="btn btn-icon" style="padding: 0.2rem 0.4rem; font-size: 0.75rem;" onclick="return confirm('Remove budget limit for this category?');" title="Remove Limit">
+                    <button type="submit" class="btn btn-icon" style="padding: 0.2rem 0.4rem; font-size: 0.75rem;" onclick="return confirm('Remove budget limit for this category?');" title="Remove Limit" aria-label="Remove budget limit">
                         &times;
                     </button>
                 </form>

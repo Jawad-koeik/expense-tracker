@@ -9,6 +9,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="KashFlow">
+    <meta name="description" content="KashFlow is a 100% free personal finance advisor, expense tracker, daily allowance calculator, and budgeting tool.">
     <title>{% block title %}KashFlow — Personal Finance Advisor{% endblock %}</title>
 
     <link rel="manifest" href="/manifest.json">
@@ -142,7 +143,7 @@
     <div class="modal-card">
         <div class="modal-header">
             <h3 class="modal-title">New Transaction</h3>
-            <button type="button" class="btn-icon close-modal-trigger">&times;</button>
+            <button type="button" class="btn-icon close-modal-trigger" aria-label="Close dialog" title="Close">&times;</button>
         </div>
         <p style="font-size: 0.88rem; color: var(--text-muted);">Choose what you would like to record:</p>
         <div class="action-sheet-options">
@@ -169,7 +170,7 @@
     <div class="modal-card">
         <div class="modal-header">
             <h3 class="modal-title" id="modalTitle">Add Expense</h3>
-            <button type="button" class="btn-icon close-modal-trigger">&times;</button>
+            <button type="button" class="btn-icon close-modal-trigger" aria-label="Close expense modal" title="Close">&times;</button>
         </div>
         <form action="{{ url_for('add_expense') }}" method="POST" id="modalExpenseForm">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
@@ -222,7 +223,7 @@
     <div class="modal-card">
         <div class="modal-header">
             <h3 class="modal-title" id="modalIncomeTitle">Add Income</h3>
-            <button type="button" class="btn-icon close-modal-trigger">&times;</button>
+            <button type="button" class="btn-icon close-modal-trigger" aria-label="Close income modal" title="Close">&times;</button>
         </div>
         <form action="{{ url_for('add_income') }}" method="POST" id="modalIncomeForm">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>

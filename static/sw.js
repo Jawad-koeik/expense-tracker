@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kashflow-v2.1';
+const CACHE_NAME = 'kashflow-v2.2';
 const STATIC_ASSETS = [
   '/',
   '/login',
@@ -35,9 +35,13 @@ self.addEventListener('fetch', (e) => {
   e.respondWith(
     fetch(e.request)
       .then((response) => {
-        if (response && response.status === 200 && e.request.url.includes('/static/')) {
-          const resClone = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(e.request, resClone));
+        if (response && response.status === 200) {
+          const isStatic = e.request.url.includes('/static/');
+          const isHtml = e.request.headers.get('accept')?.includes('text/html');
+          if (isStatic || isHtml) {
+            const resClone = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(e.request, resClone));
+          }
         }
         return response;
       })
@@ -45,7 +49,7 @@ self.addEventListener('fetch', (e) => {
         return caches.match(e.request).then((cachedResponse) => {
           if (cachedResponse) return cachedResponse;
           if (e.request.headers.get('accept')?.includes('text/html')) {
-            return caches.match('/dashboard');
+            return caches.match('/').then((fallback) => fallback || caches.match('/login'));
           }
         });
       })

@@ -63,7 +63,7 @@
                 </div>
                 <form action="{{ url_for('delete_goal', id=g.id) }}" method="POST" style="margin: 0;">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
-                    <button type="submit" class="btn btn-icon" style="padding: 0.2rem 0.4rem; font-size: 0.75rem;" onclick="return confirm('Delete this savings goal?');" title="Delete">
+                    <button type="submit" class="btn btn-icon" style="padding: 0.2rem 0.4rem; font-size: 0.75rem;" onclick="return confirm('Delete this savings goal?');" title="Delete" aria-label="Delete savings goal">
                         &times;
                     </button>
                 </form>

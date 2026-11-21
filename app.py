@@ -14,7 +14,7 @@ from functools import wraps
 
 from flask import (
     Flask, render_template, request, redirect, url_for,
-    flash, session, Response, jsonify, abort, send_from_directory
+    flash, session, Response, jsonify, send_from_directory
 )
 from flask_sqlalchemy import SQLAlchemy
 from flask_wtf.csrf import CSRFProtect
@@ -71,7 +71,8 @@ limiter = Limiter(
     key_func=get_remote_address,
     app=app,
     default_limits=["300 per hour"],
-    storage_uri="memory://"
+    storage_uri="memory://",
+    enabled=not app.config.get("TESTING", False)
 )
 
 db = SQLAlchemy(app)
@@ -414,7 +415,7 @@ def get_overview_stats(expenses, incomes, bills=None, goals=None, budgets=None):
 # ───────────────────────────────────────────────────────────────
 
 @app.route("/login", methods=["GET", "POST"])
-@limiter.limit("5 per minute")
+@limiter.limit("15 per minute", methods=["POST"])
 def login():
     if get_current_user():
         return redirect(url_for('dashboard'))
@@ -437,7 +438,7 @@ def login():
 
 
 @app.route("/register", methods=["GET", "POST"])
-@limiter.limit("5 per minute")
+@limiter.limit("10 per minute", methods=["POST"])
 def register():
     if get_current_user():
         return redirect(url_for('dashboard'))
@@ -1192,6 +1193,30 @@ def manifest():
     )
     response.headers['Cache-Control'] = 'no-cache'
     return response
+
+
+# ───────────────────────────────────────────────────────────────
+# 14.1 ERROR HANDLERS (Clean & User-Friendly)
+# ───────────────────────────────────────────────────────────────
+
+@app.errorhandler(404)
+def handle_404(e):
+    if request.path.startswith("/api/"):
+        return jsonify({"error": "Resource not found"}), 404
+    flash("The requested page or record could not be found.", "error")
+    return redirect(url_for("dashboard") if get_current_user() else url_for("login"))
+
+@app.errorhandler(429)
+def handle_429(e):
+    flash("Too many requests. Please wait a minute before trying again.", "error")
+    return redirect(request.referrer or url_for("login"))
+
+@app.errorhandler(500)
+def handle_500(e):
+    if request.path.startswith("/api/"):
+        return jsonify({"error": "An internal error occurred"}), 500
+    flash("An unexpected error occurred. Please try again.", "error")
+    return redirect(url_for("dashboard") if get_current_user() else url_for("login"))
 
 
 # ───────────────────────────────────────────────────────────────
