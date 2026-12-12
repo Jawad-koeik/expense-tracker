@@ -8,6 +8,7 @@ import io
 import csv
 import math
 import calendar
+import click
 from datetime import datetime, timedelta
 from collections import defaultdict
 from functools import wraps
@@ -19,7 +20,7 @@ from flask import (
 from flask_sqlalchemy import SQLAlchemy
 from flask_wtf.csrf import CSRFProtect
 from flask_limiter import Limiter
-from flask_limiter.util import get_remote_address
+from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import generate_password_hash, check_password_hash
 from dotenv import load_dotenv
 
@@ -66,12 +67,37 @@ if is_production:
 # CSRF Protection across all POST/PUT/DELETE forms
 csrf = CSRFProtect(app)
 
-# Rate Limiter
+# Behind Render's proxy, trust one hop of X-Forwarded-For / X-Forwarded-Proto
+# so request.remote_addr and url schemes reflect the real request.
+if is_production:
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)
+
+
+def client_ip():
+    """Best guess at the real visitor IP, used as the rate-limit key.
+
+    In production Render sits behind Cloudflare, which sets True-Client-IP /
+    CF-Connecting-IP itself (clients cannot spoof them through the edge).
+    Without these, every visitor would share the proxy's IP and one limit.
+    """
+    if is_production:
+        for header in ("True-Client-IP", "CF-Connecting-IP"):
+            value = request.headers.get(header, "").strip()
+            if value:
+                return value
+        forwarded = request.headers.get("X-Forwarded-For", "")
+        if forwarded:
+            return forwarded.split(",")[0].strip()
+    return request.remote_addr or "127.0.0.1"
+
+
+# Rate Limiter: only sensitive POST endpoints are limited (see decorators).
+# No global default, so normal browsing can never be throttled.
 limiter = Limiter(
-    key_func=get_remote_address,
+    key_func=client_ip,
     app=app,
-    default_limits=["300 per hour"],
-    storage_uri="memory://",
+    default_limits=[],
+    storage_uri=os.environ.get("RATELIMIT_STORAGE_URI", "memory://"),
     enabled=not app.config.get("TESTING", False)
 )
 
@@ -112,6 +138,15 @@ class User(db.Model):
     email         = db.Column(db.String(150), nullable=False, unique=True, index=True)
     password_hash = db.Column(db.String(255), nullable=False)
     created_at    = db.Column(db.String(20), default=lambda: datetime.now().strftime('%Y-%m-%d'))
+
+
+class DeletionRequest(db.Model):
+    """Deletion requests from people who can no longer sign in (lost password)."""
+    __tablename__ = 'deletion_requests'
+    id           = db.Column(db.Integer, primary_key=True)
+    email        = db.Column(db.String(150), nullable=False, index=True)
+    requested_at = db.Column(db.String(20), nullable=False, default=lambda: datetime.now().strftime('%Y-%m-%d %H:%M'))
+    status       = db.Column(db.String(20), nullable=False, default='pending')  # pending / done / no_account
 
 
 class Expense(db.Model):
@@ -168,6 +203,18 @@ class Budget(db.Model):
     category      = db.Column(db.String(50), nullable=False)
     monthly_limit = db.Column(db.Float, nullable=False)
     month         = db.Column(db.String(7), nullable=False, default=lambda: datetime.now().strftime('%Y-%m'))
+
+
+def purge_user(user):
+    """Permanently delete a user and every record they own."""
+    uid = user.id
+    Expense.query.filter_by(user_id=uid).delete()
+    Income.query.filter_by(user_id=uid).delete()
+    Bill.query.filter_by(user_id=uid).delete()
+    Goal.query.filter_by(user_id=uid).delete()
+    Budget.query.filter_by(user_id=uid).delete()
+    db.session.delete(user)
+    db.session.commit()
 
 
 def init_db():
@@ -1026,14 +1073,7 @@ def settings():
                 flash("Incorrect password. Account deletion aborted.", "error")
                 return redirect(url_for("settings"))
 
-            uid = user.id
-            Expense.query.filter_by(user_id=uid).delete()
-            Income.query.filter_by(user_id=uid).delete()
-            Bill.query.filter_by(user_id=uid).delete()
-            Goal.query.filter_by(user_id=uid).delete()
-            Budget.query.filter_by(user_id=uid).delete()
-            db.session.delete(user)
-            db.session.commit()
+            purge_user(user)
 
             session.clear()
             flash("Your account and all associated data have been permanently deleted.", "success")
@@ -1150,15 +1190,60 @@ def terms():
 
 
 @app.route("/delete-account-request", methods=["GET", "POST"])
+@limiter.limit("5 per minute", methods=["POST"])
 def delete_account_request():
     if request.method == "POST":
-        email = request.form.get("email", "").strip().lower()
+        action   = request.form.get("action", "delete_now")
+        email    = request.form.get("email", "").strip().lower()
+        password = request.form.get("password", "")
+
         if not email or "@" not in email:
             flash("Please enter a valid email address.", "error")
-        else:
-            flash(f"Account deletion request received for {email}. If an account exists, all records will be purged within 48 hours.", "success")
+            return redirect(url_for("delete_account_request"))
+
+        if action == "delete_now":
+            # Verified deletion: email + password proves ownership, delete at once.
+            user = User.query.filter_by(email=email).first()
+            if not user or not check_password_hash(user.password_hash, password):
+                flash("Email or password is incorrect. Nothing was deleted.", "error")
+                return redirect(url_for("delete_account_request"))
+            purge_user(user)
+            session.clear()
+            flash("Your account and all associated data have been permanently deleted.", "success")
+            return redirect(url_for("delete_account_request"))
+
+        # Lost password: record the request so it can be verified and processed.
+        if not DeletionRequest.query.filter_by(email=email, status='pending').first():
+            db.session.add(DeletionRequest(email=email))
+            db.session.commit()
+        app.logger.warning("Account deletion request recorded for %s", email)
+        flash("Your deletion request has been recorded. We will verify ownership of this email "
+              "and delete the account and all its data within 7 days.", "success")
         return redirect(url_for("delete_account_request"))
     return render_template("delete_account_request.html")
+
+
+@app.cli.command("deletion-requests")
+def list_deletion_requests():
+    """List pending deletion requests: flask --app app deletion-requests"""
+    for r in DeletionRequest.query.filter_by(status='pending').order_by(DeletionRequest.id).all():
+        exists = "account exists" if User.query.filter_by(email=r.email).first() else "no account"
+        print(f"#{r.id}  {r.requested_at}  {r.email}  ({exists})")
+
+
+@app.cli.command("purge-account")
+@click.argument("email")
+def purge_account_command(email):
+    """Delete an account and its data, and close its requests: flask --app app purge-account EMAIL"""
+    email = email.strip().lower()
+    user = User.query.filter_by(email=email).first()
+    if user:
+        purge_user(user)
+    status = 'done' if user else 'no_account'
+    for r in DeletionRequest.query.filter_by(email=email, status='pending').all():
+        r.status = status
+    db.session.commit()
+    print(f"{email}: {'deleted' if user else 'no account found'}")
 
 
 @app.route("/.well-known/assetlinks.json")
@@ -1208,8 +1293,10 @@ def handle_404(e):
 
 @app.errorhandler(429)
 def handle_429(e):
-    flash("Too many requests. Please wait a minute before trying again.", "error")
-    return redirect(request.referrer or url_for("login"))
+    # Render a page instead of redirecting, so a limit can never cause a redirect loop.
+    if request.path.startswith("/api/"):
+        return jsonify({"error": "Too many requests"}), 429
+    return render_template("error_429.html"), 429
 
 @app.errorhandler(500)
 def handle_500(e):

@@ -34,13 +34,28 @@
             </div>
 
             <div style="background: var(--bg-subtle); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 1.25rem;">
-                <h3 style="font-size: 1rem; font-weight: 700; color: var(--text-main); margin-bottom: 0.5rem;">Method 2: Web Deletion Request (If App is Uninstalled)</h3>
+                <h3 style="font-size: 1rem; font-weight: 700; color: var(--text-main); margin-bottom: 0.5rem;">Method 2: Delete Now From This Page (If App is Uninstalled)</h3>
                 <p style="font-size: 0.88rem; margin-bottom: 0.75rem;">
-                    If you have uninstalled the app or lost your password, submit your registered email below. Our team will verify ownership and permanently delete all records associated with that address within 48 hours.
+                    Enter the email and password of your KashFlow account. Your account and all of its data are deleted immediately. This cannot be undone.
                 </p>
                 <form action="{{ url_for('delete_account_request') }}" method="POST" style="display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: center;">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
-                    <input type="email" name="email" class="form-control" placeholder="your-email@example.com" style="max-width: 320px;" required>
+                    <input type="hidden" name="action" value="delete_now"/>
+                    <input type="email" name="email" class="form-control" placeholder="your-email@example.com" aria-label="Account email" autocomplete="email" style="max-width: 260px;" required>
+                    <input type="password" name="password" class="form-control" placeholder="Password" aria-label="Account password" autocomplete="current-password" style="max-width: 220px;" required>
+                    <button type="submit" class="btn btn-danger" style="font-size: 0.85rem;">Permanently Delete Account</button>
+                </form>
+            </div>
+
+            <div style="background: var(--bg-subtle); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 1.25rem;">
+                <h3 style="font-size: 1rem; font-weight: 700; color: var(--text-main); margin-bottom: 0.5rem;">Method 3: Forgot Your Password?</h3>
+                <p style="font-size: 0.88rem; margin-bottom: 0.75rem;">
+                    Submit your registered email below. We will verify that you own this address and permanently delete the account and all associated records within 7 days.
+                </p>
+                <form action="{{ url_for('delete_account_request') }}" method="POST" style="display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: center;">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                    <input type="hidden" name="action" value="request"/>
+                    <input type="email" name="email" class="form-control" placeholder="your-email@example.com" aria-label="Registered email" autocomplete="email" style="max-width: 320px;" required>
                     <button type="submit" class="btn btn-primary" style="font-size: 0.85rem;">Submit Deletion Request</button>
                 </form>
             </div>

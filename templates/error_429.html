@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+
+{% block title %}Too Many Requests — KashFlow{% endblock %}
+
+{% block content %}
+<div style="max-width: 520px; margin: 2rem auto;">
+    <div class="card" style="text-align: center;">
+        <h1 style="font-size: 1.3rem; font-weight: 700; margin-bottom: 0.75rem;">Too many attempts</h1>
+        <p style="color: var(--text-muted); font-size: 0.92rem; margin-bottom: 1.25rem;">
+            For your security, this action is temporarily limited. Please wait a minute and try again.
+        </p>
+        <a href="{{ url_for('dashboard') if current_user else url_for('login') }}" class="btn btn-primary">Continue</a>
+    </div>
+</div>
+{% endblock %}
